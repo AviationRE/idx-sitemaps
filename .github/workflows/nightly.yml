@@ -1,0 +1,24 @@
+name: IDX listing sitemap (nightly)
+on:
+  schedule: [{ cron: '15 9 * * *' }]   # 2:15 AM Arizona
+  workflow_dispatch: {}
+permissions: { contents: write }
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i playwright@1 && npx playwright install --with-deps chromium
+      - working-directory: .
+        env: { PW: playwright }
+        run: |
+          export NODE_PATH=$GITHUB_WORKSPACE/node_modules CHROME=$(node -e "console.log(require('playwright').chromium.executablePath())")
+          for s in arizonaaviationrealestate.com floridaaviationrealestate.com; do node collect.js $s 4; done
+          python3 build_sitemap.py arizonaaviationrealestate.com floridaaviationrealestate.com
+      - run: |
+          git config user.name "idx-sitemap-bot"; git config user.email "connect@aviationrealestate.com"
+          git add ids-*.json idx-listings-sitemap-*.xml
+          git diff --cached --quiet || git commit -m "IDX sitemap nightly $(date -u +%F)"
+          git push
